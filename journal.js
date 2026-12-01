@@ -8,7 +8,7 @@
    ===================================================================== */
 var SITE={
   contact:"à compléter",
-  updated:"1 december 2026"
+  updated:1 decembre 2026
 };
 var ENTRIES=[
  {date:"27 nov. 2026",title:"Mise en ligne du journal de recherche",text:"Ce site documente le projet DAADHI E-TECH au fil des étapes, résultats compris.",statut:"fait"},
