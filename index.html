@@ -91,8 +91,49 @@ details p{margin:10px 0 0;font-size:16px}
 dl{margin:0;display:grid;grid-template-columns:minmax(120px,200px) 1fr;gap:8px 16px}
 dt{font-family:var(--mono);font-size:13.5px;color:var(--accent)}
 dd{margin:0;font-size:16px}
-@media (max-width:520px){dl{grid-template-columns:1fr}}
-footer{margin-top:46px;padding:26px 0 48px;border-top:1px solid var(--line);color:var(--muted);font-size:14.5px}
+@media (max-width:520px){dl{grid-template-columns:1fr}
+<section id="contact" style="max-width:640px;margin:48px auto;padding:0 16px;">
+  <h2>Restons en contact</h2>
+  <p>Sportif, entraîneur, kiné, fournisseur, partenaire ? Donne-nous ton avis sur le projet
+  ou laisse-nous un moyen de te recontacter.</p>
+
+  <form action="https://formspree.io/f/xoedgdwp" method="POST">
+    <p><label>Prénom (facultatif)<br>
+      <input type="text" name="prenom" style="width:100%"></label></p>
+
+    <p><label>Email (pour te répondre)<br>
+      <input type="email" name="email" style="width:100%"></label></p>
+
+    <p><label>Tu es<br>
+      <select name="profil" style="width:100%">
+        <option>Sportif / sportive</option>
+        <option>Entraîneur / préparateur</option>
+        <option>Kiné / professionnel de santé</option>
+        <option>Fournisseur / partenaire</option>
+        <option>Autre</option>
+      </select></label></p>
+
+    <p><label>Ton avis ou ton message<br>
+      <textarea name="message" rows="5" required style="width:100%"></textarea></label></p>
+
+    <p style="font-size:0.9em">Merci de ne pas écrire d'informations de santé personnelles.</p>
+
+    <input type="text" name="_gotcha" style="display:none" tabindex="-1" autocomplete="off">
+
+    <p><label>
+      <input type="checkbox" name="consentement" required>
+      J'accepte que mes données soient utilisées uniquement pour me répondre et pour
+      améliorer le projet.
+    </label></p>
+
+    <button type="submit">Envoyer</button>
+  </form>
+
+  <p style="font-size:0.85em;color:#666">DAADHI E-TECH est un projet étudiant en développement.
+  Il s'agit d'un indicateur de bien-être, pas d'un dispositif médical ni d'un outil de diagnostic.
+  Tes données ne sont ni vendues ni partagées, et tu peux demander leur suppression à tout moment
+  en répondant à notre message.</p>
+</section>footer{margin-top:46px;padding:26px 0 48px;border-top:1px solid var(--line);color:var(--muted);font-size:14.5px}
 footer p{max-width:76ch}
 button.theme{font-family:var(--mono);font-size:12.5px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:99px;padding:4px 12px;cursor:pointer}
 a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--cold);outline-offset:2px}
