@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DAADHI E-TECH, journal de recherche</title>
+<meta name="description" content="Journal de recherche public du projet DAADHI E-TECH : un patch passif pour comparer la température de la peau entre deux côtés du corps après l'effort.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>document.documentElement.classList.add("js")</script>
+<style>
+/* Idée : un carnet de laboratoire public. Le fond animé et l'axe du journal reprennent l'échelle de température, du froid (bleu-vert) au chaud (rouge-orangé), comme le virage de couleur du patch. */
+:root{
+  --bg:#f3f6f8; --card:#ffffff; --ink:#14232b; --muted:#53656f; --line:#d3dde3;
+  --cold:#1c7f9a; --warm:#d4472b; --accent:#d4472b;
+  --ok:#1f7a4d; --soon:#8a5a00;
+  --display:"Archivo","Helvetica Neue",Arial,sans-serif;
+  --body:"IBM Plex Sans","Helvetica Neue",Arial,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1a20; --card:#17252d; --ink:#e8f0f3; --muted:#9db0ba; --line:#2b3d47;
+    --cold:#4cc0dc; --warm:#ff7a59; --accent:#ff7a59;
+    --ok:#5fd09a; --soon:#f2b84b; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1a20; --card:#17252d; --ink:#e8f0f3; --muted:#9db0ba; --line:#2b3d47;
+  --cold:#4cc0dc; --warm:#ff7a59; --accent:#ff7a59;
+  --ok:#5fd09a; --soon:#f2b84b; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:70px}
+body{margin:0;position:relative;overflow-x:hidden;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.65}
+a{color:var(--cold)}
+.wrap{max-width:900px;margin:0 auto;padding:0 20px}
+
+/* Fond animé : une carte de chaleur qui dérive du froid au chaud */
+.stage{position:absolute;left:0;right:0;top:0;height:600px;z-index:0;pointer-events:none;
+  -webkit-mask-image:linear-gradient(#000 50%,transparent);mask-image:linear-gradient(#000 50%,transparent)}
+.stage canvas{display:block;width:100%;height:100%}
+main,footer{position:relative;z-index:1}
+
+header.top{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 82%,transparent);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding-top:12px;padding-bottom:12px}
+.brand{font-family:var(--display);font-weight:700;font-stretch:112%;letter-spacing:.02em;font-size:18px;color:var(--ink);text-decoration:none}
+.brand span{color:var(--accent)}
+nav{display:flex;gap:16px;flex-wrap:wrap;font-family:var(--mono);font-size:12.5px;align-items:center}
+nav a{color:var(--muted);text-decoration:none;padding:2px 0}
+nav a:hover,nav a:focus-visible{color:var(--ink);text-decoration:underline}
+nav a[aria-current="page"]{color:var(--ink);text-decoration:underline;text-decoration-color:var(--accent);text-decoration-thickness:2px;text-underline-offset:6px}
+
+/* Pages : toutes visibles sans JavaScript, une seule avec JavaScript */
+html.js .page{display:none}
+html.js .page.active{display:block;animation:rise .35s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.page>.pagehead{padding:46px 0 6px}
+
+.hero{padding:44px 0 26px}
+.tag{font-family:var(--mono);font-size:13px;color:var(--muted);margin:0 0 14px}
+h1{font-family:var(--display);font-stretch:108%;font-weight:750;font-size:clamp(30px,6vw,50px);line-height:1.1;margin:0 0 18px;text-wrap:balance;letter-spacing:-.01em}
+h1.small{font-size:clamp(28px,5vw,40px)}
+.lede{font-size:19px;max-width:64ch;margin:0 0 22px}
+.scale{height:10px;border-radius:6px;background:linear-gradient(90deg,var(--cold),#7bb8a0 35%,#e0b04a 60%,var(--warm));margin:26px 0 6px}
+.ticks{display:flex;justify-content:space-between;font-family:var(--mono);font-size:12px;color:var(--muted)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:26px 0 0}
+.fact{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.fact b{display:block;font-family:var(--display);font-stretch:110%;font-size:26px;line-height:1.15}
+.fact small{color:var(--muted);font-size:14px}
+.brief{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--cold);border-radius:10px;padding:16px 20px;margin:26px 0 0}
+.brief h2{font-size:17px;margin:0 0 8px}
+.brief ul{margin:0;padding-left:20px}
+.brief li{margin:0 0 6px}
+.mission{font-family:var(--display);font-stretch:106%;font-weight:600;font-size:21px;line-height:1.35;max-width:36ch;margin:24px 0 0;text-wrap:balance}
+.mission small{display:block;font-family:var(--mono);font-weight:400;font-size:12.5px;color:var(--accent);margin-bottom:6px}
+section{padding:38px 0 4px}
+.eyebrow{font-family:var(--mono);font-size:12.5px;color:var(--accent);margin:0 0 6px}
+h2{font-family:var(--display);font-stretch:108%;font-weight:700;font-size:27px;margin:0 0 12px;text-wrap:balance;line-height:1.2}
+h3{font-family:var(--display);font-size:18px;margin:0 0 6px}
+p{margin:0 0 14px;max-width:70ch}
+.note{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--soon);border-radius:8px;padding:14px 16px;max-width:72ch}
+.note p:last-child{margin:0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin:6px 0 14px}
+.cols.two{grid-template-columns:repeat(2,1fr)}
+@media (max-width:560px){.cols.two{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.card p{margin:0;font-size:15.5px;color:var(--muted)}
+.card .num{font-family:var(--mono);font-size:12.5px;color:var(--accent);display:block;margin-bottom:4px}
+a.go{display:block;color:inherit;text-decoration:none;transition:border-color .2s,transform .2s}
+a.go:hover,a.go:focus-visible{border-color:var(--accent);transform:translateY(-2px)}
+a.go .more{display:block;margin-top:10px;font-family:var(--mono);font-size:12.5px;color:var(--accent)}
+.steps{counter-reset:s;list-style:none;margin:8px 0 14px;padding:0;display:grid;gap:12px}
+.steps li{counter-increment:s;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px 14px 56px;position:relative}
+.steps li::before{content:counter(s);position:absolute;left:14px;top:12px;width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-family:var(--mono);font-size:14px}
+:root[data-theme="dark"] .steps li::before{color:#1a0d08}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .steps li::before{color:#1a0d08}}
+.steps b{display:block;font-family:var(--display)}
+.steps span{color:var(--muted);font-size:15.5px}
+
+/* Phases de la feuille de route */
+.phases{display:grid;gap:14px;margin:10px 0 14px}
+.phase{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.phase.now{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.phase header{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;margin:0 0 6px}
+.phase .code{font-family:var(--mono);font-size:13px;color:var(--accent)}
+.phase h3{margin:0}
+.phase .when{font-family:var(--mono);font-size:12.5px;color:var(--muted);margin-left:auto}
+.phase p{font-size:15.5px;margin:0 0 8px}
+.gate{font-size:14.5px;color:var(--muted);border-top:1px dashed var(--line);padding-top:8px;margin:0}
+.gate b{font-family:var(--mono);font-weight:500;font-size:12.5px;color:var(--ink)}
+
+.log{position:relative;margin:18px 0 0;padding-left:34px;list-style:none}
+.log::before{content:"";position:absolute;left:9px;top:6px;bottom:6px;width:4px;border-radius:3px;background:linear-gradient(180deg,var(--warm),#e0b04a 40%,#7bb8a0 70%,var(--cold))}
+.log li{position:relative;margin:0 0 18px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.log li::before{content:"";position:absolute;left:-31px;top:18px;width:14px;height:14px;border-radius:50%;background:var(--card);border:3px solid var(--accent)}
+.date{font-family:var(--mono);font-size:13px;color:var(--muted)}
+.log h3{margin:2px 0 4px}
+.log p{margin:0;font-size:15.5px}
+.pill{display:inline-block;font-family:var(--mono);font-size:12px;padding:1px 8px;border-radius:99px;border:1px solid currentColor;margin-left:6px;vertical-align:middle;white-space:nowrap}
+.pill.done{color:var(--ok)} .pill.soon{color:var(--soon)}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15.5px;background:var(--card);border:1px solid var(--line)}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--mono);font-size:12.5px;font-weight:500;color:var(--muted);background:var(--bg)}
+tr:last-child td{border-bottom:0}
+td:first-child{font-family:var(--mono);white-space:nowrap}
+details{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:0 0 10px}
+summary{cursor:pointer;font-family:var(--display);font-weight:600;font-size:17px}
+details p{margin:10px 0 0;font-size:16px}
+dl{margin:0;display:grid;grid-template-columns:minmax(120px,200px) 1fr;gap:8px 16px}
+dt{font-family:var(--mono);font-size:13.5px;color:var(--accent)}
+dd{margin:0;font-size:16px}
+@media (max-width:520px){dl{grid-template-columns:1fr}.phase .when{margin-left:0}}
+
+/* Formulaire de contact */
+.fm{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 18px 6px;max-width:640px;margin:14px 0 14px}
+.fm label{display:block;font-size:15.5px;margin:0 0 14px}
+.fm input[type="text"],.fm input[type="email"],.fm select,.fm textarea{
+  display:block;width:100%;margin-top:6px;font:inherit;font-size:16px;color:var(--ink);
+  background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.fm textarea{resize:vertical;min-height:120px}
+.fm .check{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;color:var(--muted)}
+.fm .check input{margin-top:6px;flex:none}
+.fm .hint{font-size:14.5px;color:var(--muted);margin:0 0 14px}
+.fm .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+button.send{font-family:var(--display);font-weight:600;font-size:16px;background:var(--accent);color:#fff;border:0;border-radius:8px;padding:11px 22px;cursor:pointer;margin:0 0 14px}
+:root[data-theme="dark"] button.send{color:#1a0d08}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) button.send{color:#1a0d08}}
+button.send[disabled]{opacity:.6;cursor:wait}
+.fm-status{max-width:640px;margin:0 0 14px;font-size:15.5px}
+.fm-status.ok{color:var(--ok)}
+.fm-status.err{color:var(--warm)}
+.fm-legal{font-size:14px;color:var(--muted);max-width:640px}
+
+/* Pied de page et pages légales */
+footer{margin-top:46px;padding:26px 0 48px;border-top:1px solid var(--line);color:var(--muted);font-size:14.5px;background:var(--bg)}
+footer p{max-width:76ch}
+footer .links{display:flex;gap:18px;flex-wrap:wrap;margin:0 0 14px;font-family:var(--mono);font-size:12.5px}
+.legal h3{margin:14px 0 4px;font-size:16px}
+.legal p,.legal li{font-size:15px}
+button.theme,button.motion{font-family:var(--mono);font-size:12.5px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:99px;padding:4px 12px;cursor:pointer}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--cold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}html.js .page.active{animation:none}a.go{transition:none}}
+@media print{header.top{position:static}.theme,.motion,.stage{display:none}.fm{display:none}html.js .page{display:block}}
+</style>
+</head>
+<body>
+<div class="stage" aria-hidden="true"><canvas id="heat"></canvas></div>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#/accueil">DAADHI <span>E-TECH</span></a>
+    <nav aria-label="Navigation">
+      <a href="#/accueil" data-page="accueil">Accueil</a>
+      <a href="#/patch" data-page="patch">Le patch</a>
+      <a href="#/feuille-de-route" data-page="feuille-de-route">Feuille de route</a>
+      <a href="#/journal" data-page="journal">Journal</a>
+      <a href="#/cadre" data-page="cadre">Cadre</a>
+      <a href="#/a-propos" data-page="a-propos">À propos</a>
+      <a href="#/contact" data-page="contact">Contact</a>
+      <button class="theme" id="themeBtn" type="button" aria-label="Changer de thème">thème</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ACCUEIL -->
+  <div class="page" id="page-accueil" data-title="">
+    <div class="hero">
+      <p class="tag">Journal de recherche public · Université Paris Nanterre · PÉPITE PON</p>
+      <h1>Comparer la température de la peau, côté gauche contre côté droit, grâce à un patch passif.</h1>
+      <p class="lede">Je suis Ahmed Diallo, étudiant en première année de STAPS à l'Université Paris Nanterre. Je développe DAADHI E-TECH, un indicateur de température cutanée destiné aux sportifs. Ce site documente le projet au fur et à mesure : ce qui avance, ce qui échoue, et ce que je ne sais pas encore.</p>
+      <div class="scale" aria-hidden="true"></div>
+      <div class="ticks" aria-hidden="true"><span>28 °C</span><span>31</span><span>34</span><span>37</span><span>40 °C</span></div>
+
+      <div class="brief">
+        <h2>En bref</h2>
+        <ul>
+          <li>Aujourd'hui : phase 1, preuve en laboratoire, 2026 à 2027.</li>
+          <li>Quatre objectifs menés en parallèle : technique, approvisionnement, sécurité et usage.</li>
+          <li>Aucun essai sur une personne à ce jour, et aucun produit en vente.</li>
+          <li>Toutes les mesures sont publiées, y compris les mauvaises.</li>
+        </ul>
+      </div>
+
+      <p class="mission"><small>Mission</small>Donner aux sportifs un repère simple et honnête pour comparer l'effort de deux côtés du corps.</p>
+
+      <div class="facts">
+        <div class="fact"><b>Laboratoire</b><small>stade actuel : choix et tests des matériaux</small></div>
+        <div class="fact"><b>73</b><small>sportifs interrogés dans l'enquête de départ</small></div>
+        <div class="fact"><b>0</b><small>essai sur une personne à ce jour</small></div>
+        <div class="fact"><b>2026–2027</b><small>année d'accompagnement PÉPITE PON</small></div>
+      </div>
+    </div>
+
+    <section>
+      <p class="eyebrow">Explorer</p>
+      <h2>Par où commencer</h2>
+      <div class="cols two">
+        <a class="card go" href="#/patch"><h3>Le patch</h3><p>Le besoin des sportifs et le principe : un patch passif qui change de couleur.</p><span class="more">Découvrir →</span></a>
+        <a class="card go" href="#/feuille-de-route"><h3>Feuille de route</h3><p>Quatre phases, chacune avec une porte de décision écrite à l'avance.</p><span class="more">Voir les phases →</span></a>
+        <a class="card go" href="#/journal"><h3>Journal de bord</h3><p>Ce qui a été fait, dans l'ordre, et le programme d'essais.</p><span class="more">Lire le journal →</span></a>
+        <a class="card go" href="#/contact"><h3>Contact</h3><p>Un avis d'usage, une piste de matériau, un relecteur de protocole : écrivez-moi.</p><span class="more">Démarrer une conversation →</span></a>
+      </div>
+    </section>
+  </div>
+
+  <!-- LE PATCH -->
+  <div class="page" id="page-patch" data-title="Le patch">
+    <div class="pagehead"><p class="tag">Le patch</p><h1 class="small">Un indicateur simple pour comparer deux côtés du corps</h1></div>
+
+    <section>
+      <p class="eyebrow">01 · Le besoin</p>
+      <h2>Après l'effort, la récupération se juge à la sensation</h2>
+      <p>Un sportif sait rarement si un muscle est plus sollicité que son équivalent de l'autre côté. Une différence de température entre deux zones symétriques du corps est un indicateur utilisé en thermographie sportive. Les outils qui la mesurent (caméras thermiques, sondes) sont coûteux, ponctuels, et demandent des conditions de mesure contrôlées.</p>
+      <p>Mon hypothèse : un repère simple, peu cher et lisible à l'œil nu peut aider les sportifs amateurs, les étudiants en STAPS et les préparateurs physiques à situer les zones qui chauffent, sans remplacer un avis médical.</p>
+    </section>
+
+    <section>
+      <p class="eyebrow">02 · Le principe</p>
+      <h2>Un patch qui change de couleur selon la température</h2>
+      <p>Le patch est <strong>passif</strong> : il n'a ni pile, ni électronique. Une couche sensible à la chaleur change de teinte autour de la température de la peau. On en pose un de chaque côté et on compare les deux couleurs.</p>
+      <ol class="steps">
+        <li><b>Poser</b><span>Un patch sur le muscle étudié, un autre sur le muscle symétrique de l'autre côté.</span></li>
+        <li><b>Attendre</b><span>La lecture se fait au repos, après un délai fixé à l'avance, dans une pièce à température stable.</span></li>
+        <li><b>Comparer</b><span>On regarde si les deux couleurs sont identiques ou différentes. Le repère est l'écart entre les deux côtés, pas une valeur isolée.</span></li>
+      </ol>
+      <div class="cols">
+        <div class="card"><h3>Simple</h3><p>Un coup d'œil, sans application obligatoire ni formation.</p></div>
+        <div class="card"><h3>Accessible</h3><p>L'objectif est un coût très inférieur à celui d'une caméra thermique.</p></div>
+        <div class="card"><h3>Adapté au corps</h3><p>Une gamme standard et des formes pensées pour les grands groupes musculaires sont à l'étude.</p></div>
+      </div>
+      <div class="note">
+        <p><strong>À retenir :</strong> DAADHI E-TECH est un repère de bien-être. Ce n'est pas un dispositif de diagnostic. L'absence de changement de couleur ne prouve pas l'absence de problème.</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- FEUILLE DE ROUTE -->
+  <div class="page" id="page-feuille-de-route" data-title="Feuille de route">
+    <div class="pagehead"><p class="tag">Feuille de route</p><h1 class="small">Du laboratoire à l'essai encadré, une porte à franchir à chaque phase</h1></div>
+
+    <section>
+      <p class="eyebrow">01 · Objectifs</p>
+      <h2>Quatre priorités, menées en parallèle</h2>
+      <p>Aucun chantier ne doit devenir un goulot d'étranglement en fin de parcours. Chaque phase avance donc ces quatre fronts ensemble.</p>
+      <div class="cols two">
+        <div class="card"><span class="num">01</span><h3>Maturité technique</h3><p>Passer du choix des matériaux à un patch assemblé dont le virage de couleur est mesuré, reproductible et documenté.</p></div>
+        <div class="card"><span class="num">02</span><h3>Approvisionnement</h3><p>Trouver des fournisseurs fiables pour les films et les pigments, en petites quantités, avant tout passage à l'échelle.</p></div>
+        <div class="card"><span class="num">03</span><h3>Sécurité et cadre</h3><p>Établir les essais de biocompatibilité, le cadre réglementaire et la protection de la propriété intellectuelle avant tout essai sur des personnes.</p></div>
+        <div class="card"><span class="num">04</span><h3>Besoin et usage</h3><p>Confirmer, par entretiens avec des sportifs, des préparateurs et des kinés, que le repère est lisible et utile.</p></div>
+      </div>
+    </section>
+
+    <section>
+      <p class="eyebrow">02 · Les phases</p>
+      <h2>Quatre phases, quatre décisions</h2>
+      <p>Chaque phase se termine par une décision écrite à l'avance : continuer, corriger ou arrêter. Je préfère m'arrêter tôt que de défendre une idée que les mesures ne soutiennent pas.</p>
+      <div class="phases">
+        <article class="phase now">
+          <header><span class="code">P1</span><h3>Preuve en laboratoire</h3><span class="pill soon">phase actuelle</span><span class="when">2026–2027</span></header>
+          <p>Choisir et qualifier les matériaux, mesurer la vraie courbe de transition de couleur et vérifier que l'assemblage tient.</p>
+          <p class="gate"><b>Porte de maturité · 31 janv. 2027</b><br>Les composants sont qualifiés et les premiers essais de laboratoire sont lancés.</p>
+        </article>
+        <article class="phase">
+          <header><span class="code">P2</span><h3>Patch assemblé et lecture</h3><span class="when">2027</span></header>
+          <p>Essais sur le patch assemblé, puis lecture de la couleur par l'œil humain. Entretiens pour confirmer le besoin.</p>
+          <p class="gate"><b>Porte de maturité · 30 avr. 2027</b><br>Les essais sur le matériau et sur le patch assemblé donnent des résultats exploitables, et le besoin est confirmé par des entretiens.</p>
+        </article>
+        <article class="phase">
+          <header><span class="code">P3</span><h3>Sécurité et cadre</h3><span class="when">2027</span></header>
+          <p>Essais de biocompatibilité (ISO 10993) sur le patch fini, par un laboratoire compétent. Vérification du statut réglementaire et stratégie de protection avec PÉPITE PON.</p>
+          <p class="gate"><b>Porte de maturité · oct. 2027</b><br>Les essais de sécurité sont favorables.</p>
+        </article>
+        <article class="phase">
+          <header><span class="code">P4</span><h3>Essai pilote encadré</h3><span class="when">à partir d'oct. 2027, sous conditions</span></header>
+          <p>Un essai sur volontaires, avec l'université comme promoteur et un consentement écrit. Il n'a lieu que si les phases précédentes sont validées.</p>
+          <p class="gate"><b>Porte de maturité</b><br>Un essai pilote encadré peut être envisagé.</p>
+        </article>
+      </div>
+    </section>
+
+    <section>
+      <p class="eyebrow">03 · Vers l'usage</p>
+      <h2>Trois statuts, dans l'ordre</h2>
+      <div class="cols">
+        <div class="card"><span class="num">Étape 1</span><h3>Prototype de laboratoire</h3><p>Mesures sur banc, sans aucun usage sur une personne.</p></div>
+        <div class="card"><span class="num">Étape 2</span><h3>Essais encadrés</h3><p>Volontaires, consentement écrit, cadre de la recherche impliquant la personne humaine.</p></div>
+        <div class="card"><span class="num">Étape 3</span><h3>Repère de bien-être</h3><p>Seulement après vérification réglementaire. Rien n'est en vente aujourd'hui.</p></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- JOURNAL -->
+  <div class="page" id="page-journal" data-title="Journal">
+    <div class="pagehead"><p class="tag">Journal</p><h1 class="small">Ce qui a été fait, dans l'ordre</h1></div>
+
+    <section>
+      <p class="eyebrow">01 · Journal de bord</p>
+      <h2>Les étapes, avec ou sans bon résultat</h2>
+      <p>Les entrées récentes sont en haut. Chaque étape est publiée quand elle est faite.</p>
+      <ol class="log" id="log"></ol>
+    </section>
+
+    <section>
+      <p class="eyebrow">02 · Méthode</p>
+      <h2>Un programme d'essais en sept étapes</h2>
+      <p>Je teste d'abord le matériau, puis le patch assemblé, puis la lecture par l'œil humain. Les seuils de réussite sont écrits avant chaque essai, jamais après. Je garde toutes les mesures, y compris les mauvaises.</p>
+      <div class="tw">
+      <table>
+        <thead><tr><th>Étape</th><th>Question posée</th><th>Statut</th></tr></thead>
+        <tbody id="tests"></tbody>
+      </table>
+      </div>
+      <h3 style="margin-top:22px">Résultats publiés</h3>
+      <div class="tw">
+      <table>
+        <thead><tr><th>Étape</th><th>Résultat</th><th>Date</th></tr></thead>
+        <tbody><tr><td>Aucun</td><td>Les premiers résultats seront publiés ici dès qu'ils existent, avec la méthode utilisée.</td><td>à venir</td></tr></tbody>
+      </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- CADRE -->
+  <div class="page" id="page-cadre" data-title="Cadre et limites">
+    <div class="pagehead"><p class="tag">Cadre</p><h1 class="small">Pas de test sur des personnes sans garanties</h1></div>
+
+    <section>
+      <p class="eyebrow">01 · Éthique et cadre</p>
+      <h2>Ce que je m'interdis, et pourquoi</h2>
+      <dl>
+        <dt>Sécurité</dt><dd>Aucun patch n'est posé sur une personne avant des essais de biocompatibilité (norme ISO 10993) réalisés sur le patch fini, par un laboratoire compétent.</dd>
+        <dt>Recherche</dt><dd>Tout essai sur volontaires passe par l'université comme promoteur, selon le cadre applicable aux recherches impliquant la personne humaine, avec consentement écrit.</dd>
+        <dt>Données</dt><dd>Les données personnelles sont protégées selon le RGPD. Aucune donnée nominative n'est publiée sur ce site.</dd>
+        <dt>Réglementation</dt><dd>Le produit est pensé comme un indicateur de bien-être. Son statut au regard de la réglementation européenne sur les dispositifs médicaux sera vérifié avant toute mise sur le marché.</dd>
+        <dt>Propriété intellectuelle</dt><dd>Les formulations et la structure détaillée du patch ne sont pas publiées à ce stade. Une stratégie de protection est en préparation avec PÉPITE PON.</dd>
+      </dl>
+    </section>
+
+    <section>
+      <p class="eyebrow">02 · Limites</p>
+      <h2>Ce que je ne sais pas encore</h2>
+      <div class="note">
+        <p><strong>Le pari de 0,5 °C.</strong> Je vise la détection d'un écart de 0,5 °C entre deux côtés. Un fabricant de pigments m'a indiqué que ces pigments changent de couleur progressivement, sans seuil net, avec un retard entre chauffe et refroidissement. L'objectif est peut-être trop ambitieux. Les essais le diront, et je le publierai quelle que soit la réponse.</p>
+        <p><strong>La réutilisation.</strong> L'idée d'un élément réutilisable plusieurs fois est une hypothèse. Aucune mesure ne la confirme encore.</p>
+        <p><strong>La lecture sur le terrain.</strong> La peau chauffe aussi avec la température ambiante, la sueur ou les vêtements. Le protocole devra limiter ces biais.</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- À PROPOS -->
+  <div class="page" id="page-a-propos" data-title="À propos">
+    <div class="pagehead"><p class="tag">À propos</p><h1 class="small">Qui porte le projet</h1></div>
+
+    <section>
+      <p class="eyebrow">01 · Le projet</p>
+      <h2>Né d'une question de sportif</h2>
+      <p>Je m'appelle Ahmed Diallo. Je suis en première année de STAPS à l'Université Paris Nanterre, et j'ai le statut étudiant-entrepreneur (SNEE). Je porte DAADHI E-TECH seul pour le moment, avec l'accompagnement de PÉPITE PON pour l'année 2026–2027.</p>
+      <p>La question de départ : comment savoir, sans matériel coûteux, si un côté du corps a travaillé plus que l'autre ? L'enquête de départ auprès de 73 sportifs et mes premières recherches de matériaux sont décrites dans le journal.</p>
+    </section>
+
+    <section>
+      <p class="eyebrow">02 · Glossaire</p>
+      <h2>Les mots utilisés sur ce site</h2>
+      <details><summary>Thermochromique</summary><p>Se dit d'un matériau qui change de couleur selon sa température.</p></details>
+      <details><summary>Transition</summary><p>La plage de température sur laquelle la couleur passe d'une teinte à l'autre. Plus elle est étroite, plus la lecture est précise.</p></details>
+      <details><summary>Hystérésis</summary><p>Le décalage entre la température de virage quand ça chauffe et celle quand ça refroidit. Un grand décalage rend la lecture moins fiable.</p></details>
+      <details><summary>Thermographie</summary><p>Mesure de la température de la surface du corps, par exemple avec une caméra thermique.</p></details>
+      <details><summary>Biocompatibilité (ISO 10993)</summary><p>Série d'essais qui vérifient qu'un matériau en contact avec la peau ne provoque pas de réaction nocive.</p></details>
+      <details><summary>Indicateur de bien-être</summary><p>Un repère d'information pour le sportif. Il ne pose aucun diagnostic et ne remplace pas un avis médical.</p></details>
+      <details><summary>SNEE et PÉPITE PON</summary><p>Le statut national d'étudiant-entrepreneur, et le pôle qui accompagne les étudiants entrepreneurs de l'Université Paris Nanterre.</p></details>
+    </section>
+
+    <section>
+      <p class="eyebrow">03 · Questions fréquentes</p>
+      <h2>Les questions qu'on me pose</h2>
+      <details><summary>C'est un produit à vendre ?</summary><p>Non, pas aujourd'hui. Le projet est en phase de recherche. Rien n'est commercialisé et aucune précommande n'est ouverte.</p></details>
+      <details><summary>Est-ce que ça diagnostique une blessure ?</summary><p>Non. C'est un repère de bien-être. Une douleur ou une gêne persistante relève d'un professionnel de santé.</p></details>
+      <details><summary>Pourquoi comparer gauche et droite ?</summary><p>La température de la peau varie d'une personne à l'autre et selon l'environnement. Comparer deux côtés du même corps, dans les mêmes conditions, réduit une grande partie de ces variations.</p></details>
+      <details><summary>Pourquoi ne pas utiliser une caméra thermique ?</summary><p>Elles sont efficaces mais chères, et demandent des conditions de mesure strictes. Le patch cherche à offrir un repère simple, sans remplacer une mesure professionnelle.</p></details>
+      <details><summary>Puis-je aider ou proposer un test ?</summary><p>Oui, avec plaisir. Voir la page <a href="#/contact">Contact</a>.</p></details>
+    </section>
+  </div>
+
+  <!-- CONTACT -->
+  <div class="page" id="page-contact" data-title="Contact">
+    <div class="pagehead"><p class="tag">Contact</p><h1 class="small">Démarrer une conversation</h1></div>
+
+    <section>
+      <p>Vous pratiquez un sport, la kinésithérapie, la préparation physique, la chimie des matériaux ou l'électronique ? Un avis d'usage, une piste de matériau, un laboratoire prêt à relire un protocole : tout retour m'est utile, à n'importe quelle phase de la feuille de route. Écrivez-moi avec le formulaire ci-dessous.</p>
+
+      <form class="fm" id="fm" action="https://formspree.io/f/xoedgdwp" method="POST">
+        <label>Prénom (facultatif)
+          <input type="text" name="prenom" autocomplete="given-name">
+        </label>
+
+        <label>Email (facultatif, pour que je puisse vous répondre)
+          <input type="email" name="email" autocomplete="email">
+        </label>
+
+        <label>Vous êtes
+          <select name="profil">
+            <option>Sportif ou sportive</option>
+            <option>Entraîneur ou préparateur physique</option>
+            <option>Kinésithérapeute ou professionnel de santé</option>
+            <option>Laboratoire, fournisseur ou partenaire</option>
+            <option>Autre</option>
+          </select>
+        </label>
+
+        <label>Votre avis ou votre message
+          <textarea name="message" rows="5" required></textarea>
+        </label>
+
+        <p class="hint">Merci de ne pas écrire d'informations de santé personnelles.</p>
+
+        <div class="hp" aria-hidden="true">
+          <label>Ne pas remplir <input type="text" name="_gotcha" tabindex="-1" autocomplete="off"></label>
+        </div>
+
+        <label class="check">
+          <input type="checkbox" name="consentement" value="oui" required>
+          <span>J'accepte que mes données soient utilisées uniquement pour me répondre et pour faire avancer le projet. <a href="#/confidentialite">Politique de confidentialité</a></span>
+        </label>
+
+        <button type="submit" class="send" id="sendBtn">Envoyer</button>
+      </form>
+      <p class="fm-status" id="fmStatus" role="status" aria-live="polite"></p>
+      <p class="fm-legal">Les messages sont transmis par le service Formspree et lus uniquement par moi. Ils ne sont ni vendus ni partagés. Vous pouvez demander la suppression de vos données à tout moment.</p>
+    </section>
+  </div>
+
+  <!-- MENTIONS LÉGALES -->
+  <div class="page legal" id="page-mentions-legales" data-title="Mentions légales">
+    <div class="pagehead"><p class="tag">Juridique</p><h1 class="small">Mentions légales</h1></div>
+    <section>
+      <h3>Éditeur et directeur de la publication</h3>
+      <p>Ahmed Diallo, étudiant à l'Université Paris Nanterre sous le statut étudiant-entrepreneur (SNEE), pour le projet DAADHI E-TECH. Contact : via le formulaire de la page <a href="#/contact">Contact</a>.</p>
+      <h3>Hébergeur</h3>
+      <p>GitHub Pages, GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis.</p>
+      <h3>Nature du site</h3>
+      <p>Journal de recherche d'un projet étudiant en développement. Il ne propose aucun produit à la vente et ne constitue ni un dispositif médical ni un conseil médical.</p>
+    </section>
+  </div>
+
+  <!-- CONFIDENTIALITÉ -->
+  <div class="page legal" id="page-confidentialite" data-title="Politique de confidentialité">
+    <div class="pagehead"><p class="tag">Juridique</p><h1 class="small">Politique de confidentialité</h1></div>
+    <section>
+      <h3>Données collectées</h3>
+      <p>Uniquement celles que vous saisissez dans le formulaire : prénom (facultatif), adresse email (facultative), profil et message. Merci de ne pas y écrire d'informations de santé.</p>
+      <h3>Pourquoi et sur quelle base</h3>
+      <p>Pour vous répondre et faire avancer le projet. La base est votre consentement, donné en cochant la case du formulaire.</p>
+      <h3>Qui y a accès</h3>
+      <p>Moi seul. Le service d'envoi Formspree (États-Unis) transmet les messages vers ma boîte mail et agit comme prestataire technique.</p>
+      <h3>Combien de temps</h3>
+      <p>Les messages sont conservés au plus douze mois après le dernier échange, sauf demande de suppression avant.</p>
+      <h3>Vos droits</h3>
+      <p>Vous pouvez demander l'accès, la correction ou la suppression de vos données, ou vous opposer à leur usage, en répondant à mon message ou en m'écrivant via le formulaire. Vous pouvez aussi déposer une réclamation auprès de la CNIL (cnil.fr).</p>
+      <h3>Cookies et services tiers</h3>
+      <p>Ce site ne dépose pas de cookie de mesure d'audience ni de publicité. Les polices de caractères sont chargées depuis Google Fonts, ce qui transmet votre adresse IP à Google.</p>
+    </section>
+  </div>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="links">
+      <a href="#/patch">Le patch</a>
+      <a href="#/feuille-de-route">Feuille de route</a>
+      <a href="#/journal">Journal</a>
+      <a href="#/a-propos">Glossaire</a>
+      <a href="#/contact">Contact</a>
+      <a href="#/mentions-legales">Mentions légales</a>
+      <a href="#/confidentialite">Confidentialité</a>
+    </div>
+    <p>Projet étudiant porté dans le cadre du statut étudiant-entrepreneur (SNEE) de l'Université Paris Nanterre, avec l'accompagnement de PÉPITE PON. Cet indicateur n'est pas un dispositif médical et ne pose aucun diagnostic.</p>
+    <p>Dernière mise à jour : <span id="upd">2 décembre 2026</span> · <button class="motion" id="motionBtn" type="button" aria-pressed="false">Suspendre les animations</button></p>
+  </div>
+</footer>
+
+<script src="journal.js"></script>
+<script>
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+
+/* Contenu du journal et des essais (données dans journal.js) */
+if(typeof ENTRIES!=="undefined"){
+  var log=document.getElementById("log");
+  ENTRIES.forEach(function(e){
+    var li=el("li");
+    li.appendChild(el("div","date",e.date));
+    var h=el("h3",null,e.title);
+    h.appendChild(el("span","pill "+(e.statut==="fait"?"done":"soon"),e.statut));
+    li.appendChild(h);li.appendChild(el("p",null,e.text));log.appendChild(li);
+  });
+}
+if(typeof TESTS!=="undefined"){
+  var tb=document.getElementById("tests");
+  TESTS.forEach(function(t){
+    var tr=el("tr");tr.appendChild(el("td",null,t[0]));tr.appendChild(el("td",null,t[1]));
+    var td=el("td");td.appendChild(el("span","pill soon",t[2]));tr.appendChild(td);tb.appendChild(tr);
+  });
+}
+if(typeof SITE!=="undefined"&&SITE.updated){document.getElementById("upd").textContent=SITE.updated}
+
+/* Thème clair / sombre */
+document.getElementById("themeBtn").addEventListener("click",function(){
+  var r=document.documentElement,cur=r.getAttribute("data-theme");
+  var dark=cur?cur==="dark":window.matchMedia("(prefers-color-scheme: dark)").matches;
+  r.setAttribute("data-theme",dark?"light":"dark");
+});
+
+/* Navigation par pages : une seule page affichée à la fois */
+(function(){
+  var PAGES=["accueil","patch","feuille-de-route","journal","cadre","a-propos","contact","mentions-legales","confidentialite"];
+  var ALIAS={probleme:"patch",principe:"patch",objectifs:"feuille-de-route",feuille:"feuille-de-route",etapes:"feuille-de-route",
+    essais:"journal",limites:"cadre",apropos:"a-propos",glossaire:"a-propos",faq:"a-propos",suivre:"contact"};
+  var first=true;
+  function route(){
+    var h=location.hash.replace(/^#\/?/,"");
+    if(ALIAS[h]){h=ALIAS[h];try{history.replaceState(null,"","#/"+h)}catch(e){}}
+    if(PAGES.indexOf(h)<0) h="accueil";
+    var shown=null;
+    PAGES.forEach(function(p){
+      var node=document.getElementById("page-"+p);
+      if(!node) return;
+      var on=(p===h);
+      node.classList.toggle("active",on);
+      if(on) shown=node;
+    });
+    var links=document.querySelectorAll("nav a[data-page]");
+    for(var i=0;i<links.length;i++){
+      if(links[i].getAttribute("data-page")===h) links[i].setAttribute("aria-current","page");
+      else links[i].removeAttribute("aria-current");
+    }
+    var t=shown?shown.getAttribute("data-title"):"";
+    document.title=(t?t+" · ":"")+"DAADHI E-TECH, journal de recherche";
+    window.scrollTo(0,0);
+    if(!first&&shown){
+      var hd=shown.querySelector("h1,h2");
+      if(hd){hd.setAttribute("tabindex","-1");hd.focus({preventScroll:true})}
+    }
+    first=false;
+  }
+  window.addEventListener("hashchange",route);
+  route();
+})();
+
+/* Fond animé : une carte de chaleur qui dérive du froid au chaud */
+(function(){
+  var cv=document.getElementById("heat");
+  if(!cv||!cv.getContext) return;
+  var ctx=cv.getContext("2d");
+  var btn=document.getElementById("motionBtn");
+  var reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var paused=reduce, raf=0, last=0, frame=0, W=0, H=0, cold=[28,127,154], warm=[212,71,43];
+  var blobs=[
+    {fx:.00021,fy:.00017,px:0.0,py:1.2,ft:.00013,pt:0.0,r:.46},
+    {fx:.00016,fy:.00023,px:2.1,py:0.4,ft:.00011,pt:1.7,r:.40},
+    {fx:.00025,fy:.00014,px:4.0,py:2.6,ft:.00015,pt:3.1,r:.50},
+    {fx:.00012,fy:.00019,px:1.0,py:3.8,ft:.00009,pt:4.4,r:.36},
+    {fx:.00019,fy:.00026,px:5.2,py:5.0,ft:.00014,pt:5.9,r:.44}
+  ];
+  function hex(s){
+    s=(s||"").trim().replace("#","");
+    if(s.length===3) s=s[0]+s[0]+s[1]+s[1]+s[2]+s[2];
+    var n=parseInt(s,16);
+    return isNaN(n)?null:[(n>>16)&255,(n>>8)&255,n&255];
+  }
+  function readColors(){
+    var st=getComputedStyle(document.documentElement);
+    cold=hex(st.getPropertyValue("--cold"))||cold;
+    warm=hex(st.getPropertyValue("--warm"))||warm;
+  }
+  function size(){
+    W=Math.max(40,Math.ceil(cv.clientWidth/8));
+    H=Math.max(40,Math.ceil(cv.clientHeight/8));
+    cv.width=W;cv.height=H;
+  }
+  function draw(t){
+    ctx.clearRect(0,0,W,H);
+    for(var i=0;i<blobs.length;i++){
+      var b=blobs[i];
+      var x=W*(.5+.46*Math.sin(t*b.fx*1000+b.px));
+      var y=H*(.5+.40*Math.cos(t*b.fy*1000+b.py));
+      var k=.5+.5*Math.sin(t*b.ft*1000+b.pt);
+      var c=[0,1,2].map(function(j){return Math.round(cold[j]+(warm[j]-cold[j])*k)});
+      var r=Math.max(W,H)*b.r;
+      var g=ctx.createRadialGradient(x,y,0,x,y,r);
+      g.addColorStop(0,"rgba("+c[0]+","+c[1]+","+c[2]+",.40)");
+      g.addColorStop(1,"rgba("+c[0]+","+c[1]+","+c[2]+",0)");
+      ctx.fillStyle=g;
+      ctx.fillRect(0,0,W,H);
+    }
+  }
+  function loop(ts){
+    raf=0;
+    if(paused||document.hidden) return;
+    if(ts-last>=42){
+      last=ts;frame++;
+      if(frame%90===0) readColors();
+      draw(ts);
+    }
+    raf=requestAnimationFrame(loop);
+  }
+  function start(){ if(!raf&&!paused&&!document.hidden) raf=requestAnimationFrame(loop) }
+  function setPaused(p){
+    paused=p;
+    btn.setAttribute("aria-pressed",p?"true":"false");
+    btn.textContent=p?"Reprendre les animations":"Suspendre les animations";
+    if(p){ if(raf){cancelAnimationFrame(raf);raf=0} draw(8000) } else start();
+  }
+  btn.addEventListener("click",function(){setPaused(!paused)});
+  document.addEventListener("visibilitychange",start);
+  window.addEventListener("resize",function(){size();draw(paused?8000:performance.now())});
+  new MutationObserver(function(){readColors();if(paused) draw(8000)}).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+  if(window.matchMedia){
+    var mq=window.matchMedia("(prefers-color-scheme: dark)");
+    if(mq.addEventListener) mq.addEventListener("change",function(){readColors();if(paused) draw(8000)});
+  }
+  readColors();size();
+  setPaused(reduce);
+})();
+
+/* Envoi du formulaire sans quitter la page */
+(function(){
+  var form=document.getElementById("fm");
+  var btn=document.getElementById("sendBtn");
+  var status=document.getElementById("fmStatus");
+  if(!form) return;
+  form.addEventListener("submit",function(ev){
+    ev.preventDefault();
+    btn.disabled=true;status.className="fm-status";status.textContent="Envoi en cours...";
+    fetch(form.action,{method:"POST",body:new FormData(form),headers:{"Accept":"application/json"}})
+      .then(function(r){
+        if(r.ok){
+          form.reset();
+          status.className="fm-status ok";
+          status.textContent="Merci, votre message est bien envoyé.";
+        }else{
+          throw new Error("erreur");
+        }
+      })
+      .catch(function(){
+        status.className="fm-status err";
+        status.textContent="L'envoi a échoué. Réessayez dans un instant.";
+      })
+      .then(function(){btn.disabled=false});
+  });
+})();
+</script>
+</body>
+</html>
